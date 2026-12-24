@@ -8,7 +8,7 @@ You follow the Ember from sunset to the Wishing Tree, where every light ends up.
 in the order the sky darkened in the photos: golden sunset in the jack-o'-lantern arbor, blue hour
 in the candle grove, deep blue in the lantern tunnel, full night everywhere after.
 
-The whole walk takes 20–30 minutes at an easy pace. Nobody is rushed: you can stop anywhere, and
+The whole walk takes about a quarter of an hour if it walks for you, and longer if you linger. Nobody is rushed: you can stop anywhere, and
 once you've reached the Wishing Tree you can return to any chapter.
 
 Between chapters the fog closes in for one bar of music: a low pulse quickening under rising
