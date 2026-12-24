@@ -1229,6 +1229,13 @@
       "path": "public/audio/music/finale-in.mp3",
       "license": "own",
       "source": "Composed with tools/audio (Hallowed Lanterns), using VSCO 2 Community Edition orchestral samples (CC0, Versilian Studios)"
+    },
+    {
+      "path": "src/fonts/kalam-latin-400.woff2",
+      "license": "OFL-1.1",
+      "title": "Kalam",
+      "author": "Indian Type Foundry",
+      "source": "https://github.com/itfoundry/kalam (the Latin letters only)"
     }
   ]
 }

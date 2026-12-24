@@ -12,6 +12,7 @@ import { owl } from '../scenes/owl.ts';
 import { aroundPath, heightAt, onGround, Terrain } from '../engine/terrain.ts';
 import { shared } from '../engine/shared.ts';
 import { lerpSky, skyState, treeLine } from '../engine/sky.ts';
+import { seatOffer } from '../engine/seatOffer.ts';
 import { woodland } from '../engine/canopy.ts';
 import { forest, lineThePath } from '../engine/trees.ts';
 import type { Chapter, ChapterContext, TapAction } from './types.ts';
@@ -304,6 +305,7 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
   let seated = false;
   let litUpTo = 1;
   let sitPrompted = false;
+  const sofaOffer = seatOffer(ctx.ui, 'Sit for a while', () => sit(), () => stand());
   const tmp = new Vector2();
   const sofaBox = new Box3().setFromObject(seatObject).expandByScalar(0.3);
 
@@ -369,7 +371,9 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
         ctx.ui.say('There’s room on the sofa. Tap it to sit for a while.', 6);
       }
       const stick = ctx.portal.input.stick('move');
-      if (seated && Math.hypot(stick.x, stick.y) > 0.3) stand();
+      // Up again as soon as you move, or walk on with "Walk with me".
+      if (seated && (w.auto || Math.hypot(stick.x, stick.y) > 0.3)) stand();
+      sofaOffer(w.position.distanceTo(SEAT) < 8.5, seated);
 
       ctx.glow.moving.length = 0;
       ctx.glow.moving.push(e.glow);

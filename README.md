@@ -29,7 +29,8 @@ The story, chapter by chapter, is in [docs/STORY.md](docs/STORY.md); how it's bu
 | VII | The Deep | …into bubbles. Pumpkin jellyfish, the Kraken's Wreck and its treasure, and the Keeper of the Deep, who waves back. |
 | VIII | The Marigold Garden | Light a candle at the ofrenda, play the giant guitar, write a wish and hang it on the Wishing Tree. |
 
-You walk at your own pace the whole way (or let "Walk with me" walk for you). Candles you light
+You walk at your own pace the whole way, or let "Walk with me" walk for you, from a dawdle to
+striding out (in the settings, under the flame in the corner). Candles you light
 and wishes you hang are kept for your group, and everyone in the session walks the same night as a
 light in their own colour.
 
@@ -127,6 +128,9 @@ under CC0):
   the fly and the flytrap, the coin down the well, the match that lights the ofrenda's candles and
   the sea surging as the Keeper rises are cut from studio foley and field recordings by Joseph
   Sardin ([BigSoundBank](https://bigsoundbank.com)).
+
+The handwriting on the wish leaves is [Kalam](https://github.com/itfoundry/kalam) by the Indian Type
+Foundry, under the [SIL Open Font License](src/fonts/OFL-Kalam.txt).
 
 Thank you, all of you.
 

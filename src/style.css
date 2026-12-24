@@ -420,7 +420,8 @@ body {
   right: calc(12px + env(safe-area-inset-right));
   width: min(300px, calc(100vw - 90px));
   /* From under its button to just above the bottom edge (and the home indicator), scrolling. */
-  max-height: calc(100% - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  /* (its own padding and edge are 22px of that) */
+  max-height: calc(100% - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px;
@@ -488,7 +489,7 @@ html.hl-menu-open .ats-touch {
   visibility: hidden;
 }
 
-/* The settings, under the chapters: two sound levels and a way back to the mix as made. */
+/* The settings, under the chapters: the walk's pace, two sound levels, and a way back to how it was made. */
 .hl-settings-wrap {
   margin-top: 8px;
   padding-top: 8px;
@@ -590,6 +591,16 @@ html.hl-menu-open .ats-touch {
   margin-top: 12px;
   min-height: 44px;
   font-size: 0.85rem;
+}
+.hl-slider + .hl-settings-title {
+  margin-top: 22px;
+}
+.hl-version {
+  margin: 14px 0 0;
+  font: 400 0.75rem / 1.2 var(--hl-serif);
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--hl-dim);
 }
 
 /* "Walk with me" stays out of the way: small, dim and see-through until it's on. */
@@ -713,6 +724,21 @@ html.hl-idle .ats-touch {
     width: min(calc(100vw - 380px), 30rem);
     font-size: clamp(0.95rem, 4.4vh, 1.15rem);
   }
+  .hl-ending .hl-title-inner {
+    margin-bottom: 0;
+  }
+  .hl-ending h1 {
+    font-size: clamp(1.6rem, 8vh, 2.2rem);
+  }
+  .hl-ending .hl-flourish {
+    display: none;
+  }
+  .hl-ending .hl-small {
+    margin-top: 0.3em;
+  }
+  .hl-ending .hl-ending-choices {
+    margin-top: 0.8em;
+  }
 }
 
 /* ... and on its side, the name on one line. */
@@ -743,180 +769,296 @@ html.hl-idle .ats-touch {
   }
 }
 
-/* Wishes. */
-.hl-dialog {
+/* A wish: a paper leaf on a thread, to write on (src/engine/wishLeaf.ts). */
+@font-face {
+  font-family: "Kalam";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/kalam-latin-400.woff2") format("woff2");
+}
+.hl-sheet {
+  --room: 100vh;
+  --ink: #34100d;
+  --hand: "Kalam", "Segoe Print", "Bradley Hand", var(--hl-serif);
   position: absolute;
-  left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(92vw, 26rem);
-  padding: 16px;
-  border-radius: 20px;
-  border: 1px solid var(--hl-edge);
-  background: rgba(14, 9, 8, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  pointer-events: auto;
-  box-sizing: border-box;
+  inset: 0;
   z-index: 20;
-}
-.hl-dialog-title {
-  margin: 0 0 10px;
-  font: 400 1.15rem / 1.2 var(--hl-serif);
-}
-.hl-dialog textarea {
-  width: 100%;
   box-sizing: border-box;
-  min-height: 64px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 200, 140, 0.35);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--hl-ink);
-  font: italic 400 1.05rem / 1.35 var(--hl-serif);
-  resize: none;
-  -webkit-user-select: text;
-  user-select: text;
-}
-.hl-dialog textarea:focus {
-  outline: 2px solid rgba(255, 200, 140, 0.7);
-}
-.hl-dialog-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -4px -6px 10px 0;
+  justify-content: center;
+  gap: clamp(16px, 3.6vh, 34px);
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(ellipse at 50% 45%, rgba(28, 12, 8, 0.4), rgba(5, 4, 8, 0.8) 82%);
+  opacity: 0;
+  pointer-events: none;
+  outline: 0;
+  transition: opacity 0.45s ease;
 }
-.hl-dialog-head .hl-dialog-title {
-  margin: 0;
+.hl-sheet.hl-show {
+  opacity: 1;
+  pointer-events: auto;
 }
-/* "Not now": a quiet × in the corner, 44 px under a finger. */
-.hl-dialog-close {
-  display: grid;
-  place-items: center;
+.hl-hanging {
+  position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
-  margin: -6px -6px -6px 0;
-  padding: 0;
+  width: min(520px, 100%, calc((var(--room) - 190px) * 1.7));
+  min-width: min(280px, 100%);
+  transform-origin: 49% -160px;
+}
+.hl-thread {
+  position: absolute;
+  left: calc(49.1% - 30px);
+  bottom: calc(91.1% - 8px);
+  width: 60px;
+  height: 400px;
+  fill: none;
+  stroke: #f3e2c4;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.hl-leaf-card {
+  position: relative;
+  aspect-ratio: 460 / 270;
+  color: var(--ink);
+  cursor: text;
+  transform-origin: 49.1% 8.9%;
+  animation: hl-sway 7s ease-in-out infinite alternate;
+}
+@keyframes hl-sway {
+  from {
+    transform: rotate(-2.1deg);
+  }
+  to {
+    transform: rotate(1.5deg);
+  }
+}
+/* (it hangs still while there's a wish going onto it) */
+.hl-leaf-card:focus-within {
+  animation: none;
+}
+.hl-leaf-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.5));
+}
+.hl-leaf-body {
+  fill: color-mix(in srgb, var(--leaf) 82%, #fff1dc);
+  transition: fill 0.35s ease;
+}
+.hl-hung .hl-leaf-body {
+  fill: #ffd486;
+  transition-duration: 0.7s;
+}
+.hl-hung .hl-leaf-paper {
+  filter: drop-shadow(0 0 26px rgba(255, 190, 90, 0.75));
+}
+.hl-vein {
+  fill: none;
+  stroke: rgba(255, 246, 228, 0.34);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.hl-vein.hl-fold {
+  stroke: rgba(70, 20, 14, 0.14);
+}
+.hl-eyelet {
+  fill: rgba(20, 8, 8, 0.72);
+  stroke: rgba(255, 244, 224, 0.75);
+  stroke-width: 2.4;
+}
+.hl-leaf-card label {
+  position: absolute;
+  left: 21%;
+  top: 20%;
+  font: 400 1.36rem / 1.2 var(--hand);
+  cursor: text;
+}
+.hl-leaf-card textarea {
+  position: absolute;
+  left: 18%;
+  top: 36%;
+  box-sizing: border-box;
+  width: 65%;
+  height: 46%;
+  margin: 0;
+  padding: 0 4px;
   border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--hl-dim) !important;
-  cursor: pointer;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--ink);
+  font: 400 1.28rem / 1.42 var(--hand);
+  scrollbar-width: none;
 }
-.hl-dialog-close:hover,
-.hl-dialog-close:focus-visible {
-  color: var(--hl-ink) !important;
-  background: rgba(255, 255, 255, 0.07);
-  outline: none;
+.hl-leaf-card textarea::placeholder {
+  color: color-mix(in srgb, var(--ink) 74%, transparent);
+  opacity: 1;
 }
-.hl-dialog-foot {
+.hl-leaf-room {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6%;
+  margin: 0;
+  text-align: center;
+  font: 400 0.92rem / 1 var(--hand);
+}
+.hl-wish-foot {
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
+  justify-content: center;
+  gap: 14px;
 }
-/* The leaf colour: two swatches, the chosen one ringed and ticked. */
+/* The leaf's colour: two small ones to choose from, the chosen one edged in light. */
 .hl-swatches {
   display: flex;
-  align-items: center;
-  gap: 2px;
 }
-.hl-swatches-label {
-  margin-right: 6px;
-  font: italic 400 0.95rem / 1 var(--hl-serif);
-  color: var(--hl-dim);
-}
-.hl-swatch {
+.hl-ui .hl-swatch {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 54px;
+  height: 46px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: transparent;
+  background: none;
   cursor: pointer;
 }
-.hl-swatch i {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--leaf);
-  color: rgba(20, 12, 8, 0.85);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-  opacity: 0.8;
-  transform: scale(0.86);
-  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+.hl-swatch svg {
+  width: 42px;
+  overflow: visible;
+  fill: var(--leaf);
+  opacity: 0.62;
+  transform: scale(0.82);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.hl-swatch i svg {
-  opacity: 0;
-  transition: opacity 0.15s ease;
+.hl-swatch path:first-child {
+  stroke: transparent;
+  stroke-width: 26;
+  paint-order: stroke;
 }
-.hl-swatch[aria-checked="true"] i {
+.hl-swatch .hl-vein {
+  stroke-width: 10;
+}
+.hl-swatch:hover svg {
+  opacity: 0.9;
+}
+.hl-swatch[aria-checked="true"] svg {
   opacity: 1;
-  transform: scale(1);
-  box-shadow: 0 0 0 2px rgba(14, 9, 8, 0.9), 0 0 0 4px rgba(251, 243, 230, 0.9), 0 0 16px var(--leaf);
+  transform: rotate(-6deg);
 }
-.hl-swatch[aria-checked="true"] i svg {
-  opacity: 1;
-}
-.hl-swatch:hover i {
-  opacity: 1;
+.hl-swatch[aria-checked="true"] path:first-child {
+  stroke: rgba(255, 244, 226, 0.92);
 }
 .hl-swatch:focus-visible {
   outline: 2px solid rgba(255, 200, 140, 0.9);
-  outline-offset: -2px;
+  outline-offset: -1px;
+  border-radius: 12px;
 }
-.hl-leaf {
-  fill: var(--leaf, currentColor);
-  transition: fill 0.2s ease;
+.hl-ui .hl-later {
+  min-width: 104px;
+  justify-content: center;
+  border-color: transparent;
+  background: none;
+  color: var(--hl-dim);
+  font: 400 1.05rem / 1 var(--hl-serif);
 }
-.hl-quiet {
-  background: transparent;
+.hl-ui .hl-later:hover,
+.hl-ui .hl-later:focus-visible {
+  color: var(--hl-ink);
+  border-color: var(--hl-edge);
 }
-/* "Hang it": the one thing to press, carrying a leaf of the colour chosen. */
-.hl-go {
+.hl-ui .hl-go {
+  min-width: 104px;
+  justify-content: center;
   background: rgba(120, 60, 15, 0.6);
   border-color: rgba(255, 200, 140, 0.6);
-  font: 500 1.02rem / 1 var(--hl-serif) !important;
-  box-shadow: 0 0 22px rgba(255, 140, 50, 0.22);
+  font: 500 1.05rem / 1 var(--hl-serif);
+  box-shadow: 0 0 24px rgba(255, 140, 50, 0.28);
 }
-.hl-go:hover,
-.hl-go:focus-visible {
+.hl-ui .hl-go:hover,
+.hl-ui .hl-go:focus-visible {
   background: rgba(140, 72, 20, 0.7);
-  box-shadow: 0 0 28px rgba(255, 150, 60, 0.4);
+  box-shadow: 0 0 30px rgba(255, 150, 60, 0.45);
 }
-/* While a wish is being written, the joystick and the walk button step aside (on a narrow phone the
-   joystick would sit over the card's buttons and take their taps), and so do the story lines. */
+.hl-wish-note {
+  flex: none;
+  margin: -8px 0 0;
+  font: italic 400 0.95rem / 1.4 var(--hl-serif);
+  text-align: center;
+  color: rgba(251, 243, 230, 0.86);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+/* A narrow phone: a rounder leaf, with room for the same words. */
+@media (max-width: 480px) {
+  .hl-hanging {
+    width: 100%;
+  }
+  .hl-leaf-card {
+    aspect-ratio: 460 / 350;
+  }
+  .hl-leaf-card textarea {
+    left: 16%;
+    width: 69%;
+    height: 45%;
+    font-size: 1.2rem;
+  }
+}
+/* Little room (a phone on its side, or with its keyboard up): the leaf, and the buttons beside it. */
+.hl-low {
+  flex-direction: row;
+  gap: clamp(10px, 4vw, 40px);
+}
+.hl-low .hl-hanging {
+  width: min(500px, calc(100% - 128px), calc((var(--room) - 24px) * 1.7));
+  min-width: 0;
+}
+.hl-low .hl-leaf-card {
+  aspect-ratio: 460 / 270;
+}
+.hl-low .hl-wish-foot {
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.hl-low .hl-wish-note {
+  display: none;
+}
+.hl-low .hl-leaf-card label {
+  left: 33%;
+  top: 13%;
+  font-size: 1.15rem;
+}
+.hl-low .hl-leaf-card textarea {
+  top: 32%;
+  height: 50%;
+  font-size: 1.1rem;
+}
+/* While a wish is being written, everything else on the screen steps aside. */
 html.hl-writing .hl-controls,
-html.hl-writing .ats-touch,
-html.hl-writing .hl-line {
+html.hl-writing .hl-card,
+html.hl-writing .hl-hint,
+html.hl-writing .hl-round,
+html.hl-writing .hl-line,
+html.hl-writing .hl-offer,
+html.hl-writing .ats-touch {
   visibility: hidden;
 }
-/* With a phone's keyboard up and little room left (a phone on its side): the same card, tighter, the
-   words in a one-line box. */
-.hl-dialog.hl-dialog-tight {
-  padding: 8px 12px 10px;
-}
-.hl-dialog-tight .hl-dialog-head {
-  margin-bottom: 4px;
-}
-.hl-dialog-tight .hl-dialog-title {
-  font-size: 1rem;
-}
-.hl-dialog-tight textarea {
-  min-height: 0;
-  height: 46px;
-  padding: 10px 12px;
-}
-.hl-dialog-tight .hl-dialog-foot {
-  margin-top: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .hl-leaf-card {
+    animation: none;
+  }
 }
 .hl-offer {
   position: absolute;
@@ -931,18 +1073,52 @@ html.hl-writing .hl-line {
     bottom: calc(170px + env(safe-area-inset-bottom));
   }
 }
+/* A phone on its side: right down low, clear of whoever's asking, with the words beside it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hl-offer,
+  .hl-ui[data-touch="1"] .hl-offer {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .hl-ui:has(.hl-offer) .hl-line {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+}
+.hl-offer.hl-aside,
+.hl-ui[data-touch="1"] .hl-offer.hl-aside {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  font-size: 0.92rem !important;
+  opacity: 0.72;
+  box-shadow: none;
+}
+/* (a phone held upright has its walk button down there) */
+@media (orientation: portrait) {
+  .hl-ui[data-touch="1"] .hl-offer.hl-aside {
+    bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+}
+.hl-offer.hl-aside:hover,
+.hl-offer.hl-aside:focus-visible {
+  opacity: 1;
+}
 /* The end of the night: the title again, over the world, and two choices. The card fades in, then
    the words arrive, then the buttons (src/engine/ui.ts wakes them as they come). While it's up the
    walking controls, the chapters button and the story lines step aside. */
 .hl-ending {
-  background: radial-gradient(ellipse at 50% 50%, rgba(10, 6, 8, 0.2), rgba(5, 3, 6, 0.75) 80%);
+  /* The words stand on the dark ground, under the last thing there is to see. */
+  background: linear-gradient(to bottom, rgba(6, 4, 6, 0) 40%, rgba(6, 4, 6, 0.62) 66%, rgba(6, 4, 6, 0.86));
   cursor: default;
   /* centred, or (in a window too short for it) scrolled rather than cut off */
   place-items: stretch;
   overflow-y: auto;
 }
 .hl-ending .hl-title-inner {
-  margin: auto;
+  margin: auto auto clamp(0px, 5vh, 56px);
+}
+.hl-ending h1 {
+  font-size: clamp(2rem, min(10vw, 8.6vh), 4.4rem);
+}
+.hl-ending .hl-flourish {
+  margin-bottom: 0.7em;
 }
 .hl-ending.hl-show {
   pointer-events: auto;
@@ -1016,4 +1192,49 @@ html.hl-ios-app .ats-touch {
   box-sizing: border-box; /* the joystick's layer has padding */
   bottom: auto !important;
   height: var(--hl-app-h) !important;
+}
+
+/* What the Ember draws in the dark between two chapters: one line of light, a little unsteady. */
+.hl-sketch {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  width: min(44vmin, 340px);
+  transform: translate(-50%, -50%) rotate(-2deg);
+  overflow: visible;
+  pointer-events: none;
+  opacity: 1;
+  transition:
+    opacity 1.8s ease,
+    transform 2.4s cubic-bezier(0.4, 0, 0.8, 0.5);
+}
+.hl-sketch path {
+  fill: none;
+  stroke: #fff1d2;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: 1.1;
+  animation: hl-draw 1s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+.hl-sketch .hl-glow {
+  stroke: #ffb347;
+  stroke-width: 5;
+  opacity: 0.55;
+  filter: blur(3.5px);
+}
+.hl-sketch.hl-gone {
+  opacity: 0;
+  transform: translate(-50%, -44%) rotate(-1deg);
+}
+@keyframes hl-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-sketch path {
+    animation-duration: 0.01s !important;
+  }
 }

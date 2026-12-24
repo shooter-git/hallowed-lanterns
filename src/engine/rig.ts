@@ -83,6 +83,13 @@ export interface Look {
 }
 
 /**
+ * How fast "Walk with me" may go (m/s). Usual is a family out looking at lights with a small one along
+ * (about 2.2 mph); slowest is a dawdle, and fastest is as fast as you can walk yourself, so nothing on the
+ * way ever goes by quicker than it already could.
+ */
+export const STROLL = { slowest: 0.5, usual: 1, fastest: 1.6 };
+
+/**
  * Walking at eye height along a path: the stick (W A S D, gamepad, touch joystick) to walk, drag
  * (or the arrow keys, or the right stick) to look, a tap to touch things. "Walk with me" walks for
  * you, at an easy pace, along the path (or toward whatever the chapter says to follow).
@@ -97,9 +104,9 @@ export class Walker {
   auto = false;
   /** Somewhere the automatic walk should go instead of along the path (e.g. the Ember). */
   autoTarget: Vector3 | null = null;
-  speed = 1.6;
-  /** The pace of "Walk with me" (m/s): an unhurried stroll. */
-  autoSpeed = 0.8;
+  speed = STROLL.fastest;
+  /** The pace of "Walk with me" (m/s): the settings' to choose (STROLL). */
+  autoSpeed = STROLL.usual;
   eyeHeight = 1.5;
   /** Sitting (lower eyes, no walking). */
   seated = false;
@@ -113,6 +120,8 @@ export class Walker {
   pace = 0;
 
   private path: Path | null = null;
+  /** The pace "Walk with me" is at just now: it eases into its stride, and into a new one. */
+  private stroll = 0;
   private index = -1;
   private lookVel = new Vector2();
   private lastLook = -10;
@@ -262,6 +271,7 @@ export class Walker {
     let my = move.y;
     const manual = Math.hypot(mx, my) > 0.05;
     if (manual) this.auto = false;
+    this.stroll = this.auto && !this.seated ? this.stroll + (this.autoSpeed - this.stroll) * (1 - Math.exp(-dt * 2.5)) : 0;
     if (this.seated) {
       mx = 0;
       my = 0;
@@ -281,7 +291,7 @@ export class Walker {
         this.pitch += (0.06 - this.pitch) * (1 - Math.exp(-dt * 1.0));
       }
       // Walk toward the goal, relative to where we're facing.
-      const f = Math.min(1, dist / 1.2) * (this.autoSpeed / this.speed);
+      const f = Math.min(1, dist / 1.2) * (this.stroll / this.speed);
       const rel = want - this.yaw;
       mx = -Math.sin(rel) * f;
       my = Math.cos(rel) * f;

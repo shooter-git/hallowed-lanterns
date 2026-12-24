@@ -157,6 +157,7 @@ export async function kraken(ctx: ChapterContext, wreckAt: Vector3, wreckYaw: nu
           w.position.set(seat.x, heightAt(seat.x, seat.z), seat.z);
           w.yaw = treasureYaw;
           w.seated = true;
+          w.auto = false;
         };
       }
       for (const p of [W(-0.5, -1.5), W(0.9, -2.6), W(-3.8, 0.4), W(4.6, -1.0)]) {

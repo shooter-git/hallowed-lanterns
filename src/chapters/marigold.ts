@@ -673,7 +673,7 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
     if (writing || hung || finale || disposed) return;
     takeOfferDown();
     writing = true;
-    const w = await ctx.ui.askWish();
+    const w = await ctx.ui.askWish(ctx.reducedMotion);
     writing = false;
     if (disposed) return;
     if (!w) {

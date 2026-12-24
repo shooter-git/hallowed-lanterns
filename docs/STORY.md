@@ -202,7 +202,7 @@ Beyond it is **the Wishing Tree**, with white branches covered in coral and teal
 leaf is a wish. Along the boxwood hedge, under a marigold garland, a black-clothed table with a
 little lamp, pencils and leaf cards is where people write them.
 
-- **Write a wish at the table and hang your own.** It's kept for your group: everyone who opens this object sees the tree
+- **Write a wish at the table and hang your own**, on a paper leaf, coral or teal. It's kept for your group: everyone who opens this object sees the tree
   grow, one leaf at a time.
 - The Ember settles on a branch and becomes a leaf of light. The lanterns in every chapter glow
   once, all together, and the night fades gently out.
