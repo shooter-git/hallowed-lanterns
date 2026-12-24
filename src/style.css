@@ -531,6 +531,17 @@ html.hl-menu-open .ats-touch {
   font-size: 0.78rem;
   color: var(--hl-dim);
 }
+/* The pace in miles an hour, and how long the whole walk takes at it. */
+.hl-pace-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.hl-whole {
+  color: var(--hl-ink);
+}
 /* 44 px tall to the finger; the track itself is a thin line of light filling up to the thumb. */
 .hl-range {
   grid-column: 1 / -1;

@@ -1,7 +1,7 @@
-import { version } from '../../package.json';
 import { SOUND_DEFAULTS } from './audio.ts';
-import { STROLL } from './rig.ts';
+import { STROLL, wholeWalk } from './rig.ts';
 import { hangLeaf, keepInView, wishLeaf } from './wishLeaf.ts';
+import { version } from '../version.ts';
 
 /** The settings' two sound levels, 0-100 (SLIDER_DEFAULT is the mix as made). */
 export type SoundSettings = {
@@ -396,7 +396,7 @@ export class UI {
         <output for="hl-pace"></output>
         <input id="hl-pace" class="hl-range hl-pace" type="range" min="${STROLL.slowest}" max="${STROLL.fastest}" step="0.05"
           aria-describedby="hl-pace-note">
-        <small id="hl-pace-note"></small>
+        <small id="hl-pace-note" class="hl-pace-note"><span></span><span class="hl-whole"></span></small>
       </div>
       <p class="hl-settings-title">Sound</p>
       <div class="hl-slider">
@@ -420,9 +420,12 @@ export class UI {
       const mph = `${(this.pace * 2.23694).toFixed(1)} mph`;
       pace.value = String(this.pace);
       pace.style.setProperty('--fill', `${((this.pace - STROLL.slowest) / (STROLL.fastest - STROLL.slowest)) * 100}%`);
-      pace.setAttribute('aria-valuetext', `${words}, ${mph}`);
+      const minutes = Math.round(wholeWalk(this.pace));
+      pace.setAttribute('aria-valuetext', `${words}, ${mph}, the whole walk takes about ${minutes} minutes`);
       (pace.parentElement?.querySelector('output') as HTMLOutputElement).textContent = words;
-      (panel.querySelector('#hl-pace-note') as HTMLElement).textContent = `About ${mph}`;
+      const [speed, time] = panel.querySelectorAll<HTMLElement>('.hl-pace-note span');
+      if (speed) speed.textContent = `About ${mph}`;
+      if (time) time.textContent = `Whole walk: about ${minutes} min`;
       for (const r of inputs) {
         const v = this.sound[r.dataset.k as keyof SoundSettings];
         r.value = String(v);

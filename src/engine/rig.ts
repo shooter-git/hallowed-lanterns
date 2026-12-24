@@ -90,6 +90,13 @@ export interface Look {
 export const STROLL = { slowest: 0.5, usual: 1, fastest: 1.6 };
 
 /**
+ * How long the whole walk takes (minutes) with "Walk with me" going all the way at a pace (m/s) and nothing
+ * else pressed: the pauses, and the way itself. Fitted to all eight chapters walked at eight paces, within 0.1 minute:
+ * walk them again if the path or its pauses change.
+ */
+export const wholeWalk = (metresPerSecond: number) => 4.1 + 9.7 / metresPerSecond;
+
+/**
  * Walking at eye height along a path: the stick (W A S D, gamepad, touch joystick) to walk, drag
  * (or the arrow keys, or the right stick) to look, a tap to touch things. "Walk with me" walks for
  * you, at an easy pace, along the path (or toward whatever the chapter says to follow).

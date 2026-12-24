@@ -30,7 +30,8 @@ The story, chapter by chapter, is in [docs/STORY.md](docs/STORY.md); how it's bu
 | VIII | The Marigold Garden | Light a candle at the ofrenda, play the giant guitar, write a wish and hang it on the Wishing Tree. |
 
 You walk at your own pace the whole way, or let "Walk with me" walk for you, from a dawdle to
-striding out (in the settings, under the flame in the corner). Candles you light
+striding out (in the settings, under the flame in the corner, which also say how long the whole
+walk takes at that pace). Candles you light
 and wishes you hang are kept for your group, and everyone in the session walks the same night as a
 light in their own colour.
 
