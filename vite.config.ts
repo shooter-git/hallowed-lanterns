@@ -1,5 +1,9 @@
 import { defineConfig } from 'vite';
 import { pwa } from './tools/pwa.mjs';
+import { version as released } from './package.json';
+import { version } from './src/version.ts';
+
+if (version !== released) throw new Error(`src/version.ts says ${version}, package.json ${released}: make them the same`);
 
 // Creations are served from their own sealed address, so:
 // - every path is relative (the creation doesn't know its address in advance),

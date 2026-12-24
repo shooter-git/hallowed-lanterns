@@ -1,7 +1,7 @@
-import { version } from '../../package.json';
 import { SOUND_DEFAULTS } from './audio.ts';
 import { STROLL } from './rig.ts';
 import { hangLeaf, keepInView, wishLeaf } from './wishLeaf.ts';
+import { version } from '../version.ts';
 
 /** The settings' two sound levels, 0-100 (SLIDER_DEFAULT is the mix as made). */
 export type SoundSettings = {
