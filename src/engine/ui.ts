@@ -1,4 +1,7 @@
+import { version } from '../../package.json';
 import { SOUND_DEFAULTS } from './audio.ts';
+import { STROLL } from './rig.ts';
+import { hangLeaf, keepInView, wishLeaf } from './wishLeaf.ts';
 
 /** The settings' two sound levels, 0-100 (SLIDER_DEFAULT is the mix as made). */
 export type SoundSettings = {
@@ -6,12 +9,21 @@ export type SoundSettings = {
   sounds: number;
 };
 
+/** How fast "Walk with me" goes, in words, by its pace (m/s): each up to here. */
+const PACES: [number, string][] = [
+  [0.65, 'Dawdling'],
+  [0.85, 'Ambling'],
+  [1.15, 'Strolling'],
+  [1.4, 'Walking'],
+  [9, 'Striding out'],
+];
+
 type ChapterEntry = { numeral: string; name: string; reached: boolean; go: () => void };
 
 /**
  * Everything drawn over the world: the title, chapter cards, story lines, hints and the two
  * controls (walk with me, chapters). The app's own menu button lives in the top-left corner,
- * so nothing goes there. The chapters menu also holds the settings (the sound levels).
+ * so nothing goes there. The chapters menu also holds the settings (the walk's pace, the sound levels).
  */
 const TITLE_HEADING = `
         <p class="hl-kicker">One October night at the pumpkin patch</p>
@@ -51,11 +63,17 @@ export class UI {
   private chapters: ChapterEntry[] = [];
   private sound: SoundSettings = { ...SOUND_DEFAULTS };
   private soundChanged: ((v: SoundSettings, done: boolean) => void) | null = null;
+  private pace = STROLL.usual;
+  private paceChanged: ((metresPerSecond: number, done: boolean) => void) | null = null;
   private settingsOpen = false;
   /** The end of the night's card, while it's up. */
   private endingCard: HTMLElement | null = null;
   private endingDone: (() => void) | null = null;
   private lineTimer = 0;
+  /** When the line showing could have been read, and what's waiting to be said after it. */
+  private readBy = 0;
+  private nextLines: { text: string; seconds: number }[] = [];
+  private turnTimer = 0;
   private cardTimer = 0;
   private hintTimer = 0;
 
@@ -77,8 +95,10 @@ export class UI {
     this.walkButton.innerHTML = `<span class="hl-ico" aria-hidden="true">${FOOTSTEPS}</span><span>Walk<span class="hl-walk-more"> with me</span></span>`;
     this.menuButton.type = 'button';
     this.menuButton.className = 'hl-button hl-round';
-    this.menuButton.setAttribute('aria-label', 'Chapters');
-    this.menuButton.innerHTML = `<span class="hl-ico" aria-hidden="true">${LANTERN}</span>`;
+    this.menuButton.title = 'Chapters and settings';
+    this.menuButton.setAttribute('aria-label', 'Chapters and settings');
+    this.menuButton.setAttribute('aria-expanded', 'false');
+    this.menuButton.innerHTML = `<span class="hl-ico" aria-hidden="true">${EMBER}</span>`;
     this.menuButton.addEventListener('click', () => this.toggleMenu());
     this.controls.append(this.walkButton);
     this.controls.hidden = true;
@@ -215,6 +235,44 @@ export class UI {
     this.cardTimer = window.setTimeout(() => this.card.classList.remove('hl-show'), 5200);
   }
 
+  private drawing: SVGSVGElement | null = null;
+
+  /** The Ember draws what it can see from up ahead, in the dark between two chapters, with one line of light. */
+  sketch(what: string) {
+    this.drawing?.remove();
+    this.card.classList.remove('hl-show');
+    const lines = SKETCHES[what];
+    this.drawing = null;
+    if (!lines) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200');
+    svg.setAttribute('class', 'hl-sketch');
+    svg.setAttribute('aria-hidden', 'true');
+    // Each line takes its share of the time, one after another, the way a hand would.
+    const long = lines.map((d) => d.length);
+    const all = long.reduce((a, b) => a + b, 0);
+    let at = 0.35;
+    svg.innerHTML = lines
+      .map((d, i) => {
+        const takes = (2 * (long[i] as number)) / all;
+        const style = `animation-delay:${at.toFixed(2)}s;animation-duration:${takes.toFixed(2)}s`;
+        at += takes;
+        return `<path class="hl-glow" pathLength="1" d="${d}" style="${style}"/><path pathLength="1" d="${d}" style="${style}"/>`;
+      })
+      .join('');
+    this.root.append(svg);
+    this.drawing = svg;
+  }
+
+  /** The drawing falls away as the real thing appears. */
+  sketchDone() {
+    const svg = this.drawing;
+    if (!svg) return;
+    this.drawing = null;
+    setTimeout(() => svg.classList.add('hl-gone'), 900);
+    setTimeout(() => svg.remove(), 3600);
+  }
+
   /** A short line of story, for a few seconds. */
   say(text: string, seconds = 5) {
     // Nothing is said over the title: the latest line waits until the walk begins.
@@ -222,10 +280,41 @@ export class UI {
       this.waiting = { text, seconds };
       return;
     }
+    // However fast you walk, a line stays until it could have been read: the next waits for it (four at most).
+    if (this.nextLines.length || (this.line.classList.contains('hl-show') && performance.now() < this.readBy)) {
+      this.nextLines.push({ text, seconds });
+      if (this.nextLines.length > 4) this.nextLines.shift();
+      if (this.nextLines.length === 1) this.turnLine();
+      return;
+    }
+    this.showLine(text, seconds);
+  }
+
+  private showLine(text: string, seconds: number) {
     this.line.textContent = text;
     this.line.classList.add('hl-show');
+    this.readBy = performance.now() + Math.min(seconds, 0.9 + text.length * 0.045) * 1000;
     clearTimeout(this.lineTimer);
     this.lineTimer = window.setTimeout(() => this.line.classList.remove('hl-show'), seconds * 1000);
+  }
+
+  /** Goes on to the line that's waiting, once the one showing could have been read. */
+  private turnLine() {
+    clearTimeout(this.turnTimer);
+    this.turnTimer = window.setTimeout(() => {
+      const next = this.nextLines.shift();
+      if (next) this.showLine(next.text, next.seconds);
+      if (this.nextLines.length) this.turnLine();
+    }, Math.max(0, this.readBy - performance.now()));
+  }
+
+  /** Takes the line of story away now (something's happening that needs no words). */
+  hush() {
+    this.waiting = null;
+    this.nextLines = [];
+    clearTimeout(this.turnTimer);
+    clearTimeout(this.lineTimer);
+    this.line.classList.remove('hl-show');
   }
 
   /** How to move, until they've moved. */
@@ -258,6 +347,13 @@ export class UI {
     this.renderMenu();
   }
 
+  /** The pace of "Walk with me" shown in the settings (m/s); `onChange` hears every move (`done` when it's let go). */
+  setPace(metresPerSecond: number, onChange: (metresPerSecond: number, done: boolean) => void) {
+    this.pace = metresPerSecond;
+    this.paceChanged = onChange;
+    this.renderMenu();
+  }
+
   private renderMenu() {
     this.menu.innerHTML = '';
     const h = document.createElement('p');
@@ -279,7 +375,7 @@ export class UI {
     this.menu.append(this.settings());
   }
 
-  /** The settings: a row that opens two sliders (the music; the sounds of the world) and a reset. */
+  /** The settings: a row that opens the sliders (the walk's pace; the music; the sounds of the world), a reset, and which version this is. */
   private settings(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'hl-settings-wrap';
@@ -294,6 +390,14 @@ export class UI {
     panel.id = 'hl-settings';
     panel.hidden = !this.settingsOpen;
     panel.innerHTML = `
+      <p class="hl-settings-title">Walk with me</p>
+      <div class="hl-slider">
+        <label for="hl-pace">Pace</label>
+        <output for="hl-pace"></output>
+        <input id="hl-pace" class="hl-range hl-pace" type="range" min="${STROLL.slowest}" max="${STROLL.fastest}" step="0.05"
+          aria-describedby="hl-pace-note">
+        <small id="hl-pace-note"></small>
+      </div>
       <p class="hl-settings-title">Sound</p>
       <div class="hl-slider">
         <label for="hl-vol-music">Music</label>
@@ -307,9 +411,18 @@ export class UI {
           aria-describedby="hl-vol-sounds-note">
         <small id="hl-vol-sounds-note">Wind, footsteps, creatures and chimes</small>
       </div>
-      <button type="button" class="hl-button hl-quiet hl-reset">Back to default</button>`;
-    const inputs = [...panel.querySelectorAll<HTMLInputElement>('.hl-range')];
+      <button type="button" class="hl-button hl-quiet hl-reset">Back to default</button>
+      <p class="hl-version">Hallowed Lanterns ${version}</p>`;
+    const inputs = [...panel.querySelectorAll<HTMLInputElement>('.hl-range[data-k]')];
+    const pace = panel.querySelector('.hl-pace') as HTMLInputElement;
     const show = () => {
+      const words = PACES.find(([to]) => this.pace <= to + 1e-6)?.[1] ?? '';
+      const mph = `${(this.pace * 2.23694).toFixed(1)} mph`;
+      pace.value = String(this.pace);
+      pace.style.setProperty('--fill', `${((this.pace - STROLL.slowest) / (STROLL.fastest - STROLL.slowest)) * 100}%`);
+      pace.setAttribute('aria-valuetext', `${words}, ${mph}`);
+      (pace.parentElement?.querySelector('output') as HTMLOutputElement).textContent = words;
+      (panel.querySelector('#hl-pace-note') as HTMLElement).textContent = `About ${mph}`;
       for (const r of inputs) {
         const v = this.sound[r.dataset.k as keyof SoundSettings];
         r.value = String(v);
@@ -328,9 +441,17 @@ export class UI {
       });
       r.addEventListener('change', () => this.soundChanged?.({ ...this.sound }, true));
     }
+    pace.addEventListener('input', () => {
+      this.pace = Number(pace.value);
+      show();
+      this.paceChanged?.(this.pace, false);
+    });
+    pace.addEventListener('change', () => this.paceChanged?.(this.pace, true));
     (panel.querySelector('.hl-reset') as HTMLButtonElement).addEventListener('click', () => {
       this.sound = { ...SOUND_DEFAULTS };
+      this.pace = STROLL.usual;
       show();
+      this.paceChanged?.(this.pace, true);
       this.soundChanged?.({ ...this.sound }, true);
     });
     open.addEventListener('click', () => {
@@ -345,45 +466,35 @@ export class UI {
 
   /** Whether a card is up that the world shouldn't be touched through (a wish being written, the end of the night). */
   get modal(): boolean {
-    return this.endingCard !== null || this.root.querySelector('.hl-dialog') !== null;
+    return this.endingCard !== null || this.sheet !== null;
   }
 
+  private sheet: HTMLElement | null = null;
+
   /**
-   * Asks for a wish: a few words and a leaf colour. Resolves with them, or null if they'd rather
-   * not. Nothing leaves the creation except into the group's own saves. One thing to press: "Hang it"
-   * (carrying a leaf of the colour chosen); the colour is a pair of leaf swatches (a choice, not a
-   * button), and "Not now" a quiet × in the corner. Return hangs it (the words are one line anyway),
-   * Escape is "Not now". While it's open the walking controls and the story lines step aside (a
-   * joystick over the card would take its taps); with a phone's keyboard up, the card sits just
-   * above it, drawn tighter if the room left is short (a phone on its side).
+   * Asks for a wish: a few words on a paper leaf, coral or teal (wishLeaf.ts). Resolves with them once it's
+   * been drawn up into the tree, or null if they'd rather not ("Not now", Escape). Nothing leaves the
+   * creation except into the group's own saves. Return hangs it (the words are one line anyway); a leaf
+   * with nothing on it hangs with a star. While it's open the walking controls and the story lines step
+   * aside, and with a phone's keyboard up the card keeps to the room that's left. `still`: no flight, for
+   * whoever asked for less motion.
    */
-  askWish(): Promise<{ text: string; color: 'coral' | 'teal' } | null> {
+  askWish(still = false): Promise<{ text: string; color: 'coral' | 'teal' } | null> {
     return new Promise((resolve) => {
-      const panel = document.createElement('div');
-      panel.className = 'hl-dialog hl-wish';
-      panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-labelledby', 'hl-wish-title');
-      panel.innerHTML = `
-        <div class="hl-dialog-head">
-          <p class="hl-dialog-title" id="hl-wish-title">Hang a wish on the tree</p>
-          <button type="button" class="hl-dialog-close" data-a="cancel" aria-label="Not now" title="Not now">${CLOSE}</button>
-        </div>
-        <textarea maxlength="80" rows="2" enterkeyhint="done" aria-label="Your wish"
-          placeholder="A few words — for someone, or for something"></textarea>
-        <div class="hl-dialog-foot">
-          <div class="hl-swatches" role="radiogroup" aria-labelledby="hl-wish-leaf">
-            <span class="hl-swatches-label" id="hl-wish-leaf">Leaf</span>
-            <button type="button" class="hl-swatch" role="radio" aria-checked="true" aria-label="Coral" data-c="coral"
-              style="--leaf: var(--hl-coral)"><i>${CHECK}</i></button>
-            <button type="button" class="hl-swatch" role="radio" aria-checked="false" aria-label="Teal" data-c="teal"
-              style="--leaf: var(--hl-teal)" tabindex="-1"><i>${CHECK}</i></button>
-          </div>
-          <button type="button" class="hl-button hl-go" data-a="hang"><span class="hl-ico" aria-hidden="true">${LEAF}</span>Hang it</button>
-        </div>`;
+      if (this.sheet) return resolve(null);
+      this.toggleMenu(false);
+      const card = document.createElement('form');
+      card.className = 'hl-sheet';
+      card.tabIndex = -1;
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-modal', 'true');
+      card.setAttribute('aria-label', 'Hang a wish on the tree');
+      card.innerHTML = wishLeaf(80);
+      const text = card.querySelector('textarea') as HTMLTextAreaElement;
+      const room = card.querySelector('.hl-leaf-room') as HTMLElement;
+      const swatches = [...card.querySelectorAll<HTMLButtonElement>('.hl-swatch')];
       let color: 'coral' | 'teal' = 'coral';
-      const text = panel.querySelector('textarea') as HTMLTextAreaElement;
-      const hangButton = panel.querySelector('[data-a="hang"]') as HTMLButtonElement;
-      const swatches = [...panel.querySelectorAll<HTMLButtonElement>('.hl-swatch')];
+      let hung = false;
       // A radio group: one stop for Tab, the arrows move the choice.
       const choose = (b: HTMLButtonElement, focus = false) => {
         color = b.dataset.c as 'coral' | 'teal';
@@ -391,11 +502,11 @@ export class UI {
           o.setAttribute('aria-checked', o === b ? 'true' : 'false');
           o.tabIndex = o === b ? 0 : -1;
         }
-        hangButton.style.setProperty('--leaf', `var(--hl-${color})`);
+        card.style.setProperty('--leaf', `var(--hl-${color})`);
         if (focus) b.focus();
       };
       for (const b of swatches) {
-        b.addEventListener('click', () => choose(b));
+        b.addEventListener('click', () => !hung && choose(b));
         b.addEventListener('keydown', (e) => {
           if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
           e.preventDefault();
@@ -403,46 +514,60 @@ export class UI {
         });
       }
       choose(swatches[0] as HTMLButtonElement);
-      // Above a phone's on-screen keyboard: the part of the page it covers, measured by the visual viewport.
-      const vv = window.visualViewport;
-      const lift = () => {
-        const covered = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
-        panel.style.bottom = covered > 40 ? `${Math.round(covered + 8)}px` : '';
-        panel.classList.toggle('hl-dialog-tight', (vv?.height ?? innerHeight) < 330);
-      };
-      vv?.addEventListener('resize', lift);
-      vv?.addEventListener('scroll', lift);
-      const html = document.documentElement;
-      const done = (v: { text: string; color: 'coral' | 'teal' } | null) => {
-        vv?.removeEventListener('resize', lift);
-        vv?.removeEventListener('scroll', lift);
-        html.classList.remove('hl-writing');
-        panel.remove();
+      const letGo = keepInView(card);
+      const close = (v: { text: string; color: 'coral' | 'teal' } | null) => {
+        if (this.sheet !== card) return;
+        this.sheet = null;
+        letGo();
+        document.removeEventListener('keydown', onKey, true);
+        document.documentElement.classList.remove('hl-writing');
+        card.classList.remove('hl-show');
+        setTimeout(() => card.remove(), 500);
         resolve(v);
       };
-      const hang = () => {
-        const t = text.value.replace(/\s+/g, ' ').trim();
-        done({ text: t || '✶', color });
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (!hung) close(null);
+        } else if (e.key === 'Tab') {
+          // The leaf keeps the focus while it's up.
+          const all = [...card.querySelectorAll<HTMLElement>('textarea, button')].filter((b) => b.tabIndex >= 0);
+          const i = all.indexOf(document.activeElement as HTMLElement);
+          e.preventDefault();
+          all[(i < 0 ? 0 : i + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus();
+        }
       };
-      (panel.querySelector('[data-a="cancel"]') as HTMLButtonElement).addEventListener('click', () => done(null));
-      hangButton.addEventListener('click', hang);
+      // Near the end of the leaf, it says how much room is left.
+      text.addEventListener('input', () => {
+        const left = 80 - text.value.length;
+        room.textContent = left > 20 ? '' : left > 0 ? `room for ${left} more` : 'that’s the whole leaf';
+      });
       text.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
-          hang();
+          card.requestSubmit();
         }
       });
-      panel.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          done(null);
-        }
+      card.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (hung) return;
+        hung = true;
+        text.readOnly = true;
+        (document.activeElement as HTMLElement | null)?.blur();
+        const said = text.value.replace(/\s+/g, ' ').trim();
+        setTimeout(() => close({ text: said || '✶', color }), still ? 0 : hangLeaf(card));
       });
-      this.root.append(panel);
-      html.classList.add('hl-writing');
-      lift();
-      // At once, inside the tap that asked for it: a phone shows its keyboard only for a focus made there.
-      text.focus({ preventScroll: true });
+      (card.querySelector('[data-a="cancel"]') as HTMLButtonElement).addEventListener('click', () => !hung && close(null));
+      (card.querySelector('.hl-leaf-card') as HTMLElement).addEventListener('click', () => !hung && text.focus());
+      this.root.append(card);
+      this.sheet = card;
+      document.documentElement.classList.add('hl-writing');
+      document.addEventListener('keydown', onKey, true);
+      void card.offsetWidth;
+      card.classList.add('hl-show');
+      // On a phone, the whole leaf first: its keyboard comes up when the paper's touched.
+      if (matchMedia('(pointer: coarse)').matches) card.focus({ preventScroll: true });
+      else text.focus({ preventScroll: true });
     });
   }
 
@@ -451,11 +576,14 @@ export class UI {
     this.say(by ? `“${text}” — ${by}` : `“${text}”`, 6);
   }
 
-  /** A soft call to action floating low in the frame (e.g. "Hang a wish"). Returns a remover. */
-  offer(label: string, onClick: () => void): () => void {
+  /**
+   * A soft call to action floating low in the frame (e.g. "Write a wish"). `aside`: small, at the very
+   * foot of it, for when there's something to look at. Returns a remover.
+   */
+  offer(label: string, onClick: () => void, aside = false): () => void {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'hl-button hl-offer';
+    b.className = aside ? 'hl-button hl-offer hl-aside' : 'hl-button hl-offer';
     b.textContent = label;
     b.addEventListener('click', onClick);
     this.root.append(b);
@@ -559,10 +687,19 @@ const IDLE_MS = 4000;
 /** How long after the end of the night's card appears its buttons can be pressed: they're well on their way in by then, and a tap that was already coming has landed. */
 const ENDING_WAKE_MS = 1000;
 
-/** The wish card's ×, the tick on the chosen leaf colour, and a leaf. */
-const CLOSE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
-const CHECK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4 4 9-9"/></svg>`;
-const LEAF = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="hl-leaf" d="M4.5 19.5C4.5 10 10 4.5 19.5 4.5 19.5 14 14 19.5 4.5 19.5z"/><path d="M4.5 19.5L13 11" fill="none" stroke="rgba(20,12,8,0.55)" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+/** What the Ember draws on the way into each chapter: one line of light, a little unsteady. */
+const SKETCHES: Record<string, string[]> = {
+  arbor: ['M100 58 C62 44 27 66 27 108 C27 152 62 172 100 166 C138 172 173 151 173 107 C172 66 138 44 100 58', 'M100 58 C97 46 101 36 112 30', 'M58 98 L72 78 L85 99 Z M115 99 L128 78 L142 98 Z', 'M52 122 C64 130 72 126 78 134 L86 126 L96 137 L107 127 L117 136 L126 126 C134 128 141 127 149 121 C140 148 118 156 100 155 C80 155 60 147 52 122'],
+  grove: ['M52 176 C49 160 52 146 53 130 C82 137 119 137 147 130 C148 146 151 160 148 176 C117 184 82 184 52 176', 'M62 131 L63 70 M138 131 L137 70', 'M38 76 L100 32 L162 76 C120 69 80 69 38 76', 'M100 70 L100 104 M91 105 L109 105 L106 120 L94 120 Z', 'M66 122 C74 106 86 118 92 122 C104 126 116 108 134 122'],
+  garden: ['M100 18 L100 40 M82 42 L118 42', 'M82 42 C48 56 38 78 39 94 C40 116 58 134 82 142 L118 142 C143 133 161 115 161 93 C161 74 146 53 118 42', 'M91 43 C74 74 74 112 91 141 M109 43 C126 74 126 112 109 141', 'M82 142 L84 150 L116 150 L118 142', 'M100 151 L100 162 M92 164 C94 172 90 180 88 188 M100 164 L100 190 M108 164 C106 172 110 180 112 188'],
+  pasture: ['M78 78 C52 78 26 74 12 44 C32 60 56 62 82 60 M122 78 C148 78 174 74 188 44 C168 60 144 62 118 60', 'M82 60 C94 54 107 54 118 60 C128 78 126 98 119 118 C118 134 122 148 116 160 C107 170 93 170 84 160 C78 148 82 134 81 118 C74 98 72 78 82 60', 'M74 84 C62 84 54 92 50 100 C62 104 72 98 77 92 M126 84 C138 84 146 92 150 100 C138 104 128 98 123 92', 'M86 98 L91 101 M114 98 L109 101 M92 152 L95 156 M108 152 L105 156'],
+  hollow: ['M96 78 C96 70 106 68 110 76 C116 90 100 100 88 94 C72 86 78 58 100 56 C128 56 134 88 122 102 C106 120 72 114 64 90 C56 60 82 38 106 40 C138 42 154 74 146 98 C138 122 112 130 92 124', 'M101 126 L103 186', 'M103 142 C90 132 78 134 72 144 C82 152 94 150 103 142 C114 132 128 134 134 144 C124 152 112 150 103 142'],
+  snow: ['M100 22 L100 178 M32 61 L168 139 M168 61 L32 139', 'M82 34 L100 52 L118 34 M82 166 L100 148 L118 166', 'M36 84 L60 78 L54 54 M164 116 L140 122 L146 146', 'M164 84 L140 78 L146 54 M36 116 L60 122 L54 146', 'M100 82 L116 91 L116 109 L100 118 L84 109 L84 91 Z'],
+  deep: ['M38 104 C36 60 64 32 100 32 C137 32 165 61 162 104 C152 114 146 98 136 106 C126 116 120 98 110 106 C102 114 96 98 86 106 C76 114 70 98 60 106 C52 112 46 110 38 104', 'M72 72 L80 60 L89 73 Z M112 73 L121 60 L129 72 Z M80 86 C92 95 109 95 121 86', 'M58 112 C46 132 70 148 56 182 M84 112 C76 134 96 152 84 190 M114 112 C124 134 104 152 116 190 M140 112 C154 132 130 148 144 182'],
+  marigold: ['M100 66 C101 92 101 118 99 146', 'M99 82 C84 44 46 26 26 40 C22 68 48 96 98 98 M101 82 C116 44 154 26 174 40 C178 68 152 96 102 98', 'M98 100 C70 102 52 122 60 146 C80 152 96 130 99 106 M102 100 C130 102 148 122 140 146 C120 152 104 130 101 106', 'M99 66 C94 52 86 44 76 42 M101 66 C106 52 114 44 124 42'],
+};
+
 const FOOTSTEPS = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><ellipse cx="8" cy="7" rx="2.6" ry="4"/><ellipse cx="8.2" cy="14.6" rx="1.9" ry="1.6"/><ellipse cx="16" cy="11" rx="2.6" ry="4"/><ellipse cx="16.2" cy="18.6" rx="1.9" ry="1.6"/></svg>`;
 const SLIDERS = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`;
-const LANTERN = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2.5v2"/><path d="M9 4.5h6"/><ellipse cx="12" cy="12" rx="6.5" ry="6.8"/><path d="M12 5.4c-2.2 2-2.2 11.2 0 13.2M12 5.4c2.2 2 2.2 11.2 0 13.2"/><path d="M12 18.8v2.7"/></svg>`;
+/** The corner button's picture: the Ember, in one plain line. */
+const EMBER = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.3 3C13 6.5 18 9.2 18 14.4C18 18.2 15.4 21 12 21C8.6 21 6 18.3 6 14.9C6 12.6 7.2 10.9 8.6 9.5C8.9 10.9 9.6 11.7 10.5 12C10.2 8.7 10.7 5.4 12.3 3z"/></svg>`;

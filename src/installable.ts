@@ -25,6 +25,36 @@ export function makeInstallable() {
 }
 
 /**
+ * After an update, the page is the new one at once but the service worker is still the last
+ * version's until nothing has it open, and it would go on answering with the sounds and models it
+ * saved: new pictures, old music. So before the first is asked for, the page lets go of every saved
+ * file that isn't at the revision this version was built with (tools/pwa.mjs names the list in the
+ * page), and the old worker fetches those again. Offline the page is the saved one, whose list
+ * matches its files, so nothing goes.
+ */
+export async function matchSavedFiles() {
+  const list = document.querySelector<HTMLMetaElement>('meta[name="hl-files"]')?.content;
+  if (!list || window.origin === 'null') return;
+  try {
+    if (!navigator.serviceWorker?.controller || !(await caches.has('hl-files'))) return;
+    const res = await fetch(list, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return;
+    const revisions = (await res.json()) as Record<string, string>;
+    const scope = new URL('./', location.href);
+    const wanted = new Map(Object.entries(revisions).map(([path, rev]) => [new URL(path, scope).href, rev]));
+    const saved = await caches.open('hl-files');
+    await Promise.all(
+      (await saved.keys()).map(async (request) => {
+        const file = await saved.match(request);
+        if (file?.headers.get('x-hl-revision') !== wanted.get(request.url)) await saved.delete(request);
+      }),
+    );
+  } catch {
+    // Storage it can't reach, or no answer in time: it plays with what's saved, as before.
+  }
+}
+
+/**
  * An iPhone home-screen bug: with the see-through status bar, the page is laid out as if the
  * screen were shorter by the status bar's height, which leaves an empty band at the bottom. When
  * that's happening, everything that sizes itself by the window (the SDK's canvas and camera, taps)

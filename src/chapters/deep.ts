@@ -36,6 +36,7 @@ import { kraken } from '../scenes/kraken.ts';
 import { aroundPath, onGround, pointOnGround, Terrain } from '../engine/terrain.ts';
 import { hallow, SHADER_PARS, shared, VERTEX_TERRAIN } from '../engine/shared.ts';
 import { lerpSky, skyState, treeLine } from '../engine/sky.ts';
+import { seatOffer } from '../engine/seatOffer.ts';
 import { woodland } from '../engine/canopy.ts';
 import { forest, lineThePath } from '../engine/trees.ts';
 import { Drift } from '../engine/weather.ts';
@@ -652,6 +653,8 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
   // The Kraken's Wreck, and the treasure further on.
   const wreck = await kraken(ctx, WRECK, Math.PI / 2, TREASURE, -Math.PI / 2);
   scene.add(...wreck.objects);
+  // Sitting with the treasure is for you to find; getting up again has a button.
+  const treasureOffer = seatOffer(ctx.ui, null, () => undefined, () => (ctx.walker.seated = false));
 
   // The Keeper of the Deep.
   const keeper = await loadModel('octopus', { glowReceive: 0.3, shell: true });
@@ -821,7 +824,8 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
       bubbles.update(dt, scale);
       wreck.update(dt, time);
       const stick = ctx.portal.input.stick('move');
-      if (w.seated && Math.hypot(stick.x, stick.y) > 0.3) w.seated = false;
+      if (w.seated && (w.auto || Math.hypot(stick.x, stick.y) > 0.3)) w.seated = false;
+      treasureOffer(false, w.seated);
       // Jellies pulse, brighter when you pass beneath.
       for (const i of jellies) {
         const s = specs[i] as PumpkinSpec;

@@ -76,6 +76,14 @@ export function pwa() {
             contents.push(hash(data));
           } else cached[path] = hash(data);
         }
+        // The revisions this page's sounds and models are at, in a file of its own that the page names:
+        // src/installable.ts lets go of any saved at another before the first is asked for.
+        const map = JSON.stringify(cached);
+        const mapName = `assets/files-${hash(map)}.json`;
+        this.emitFile({ type: 'asset', fileName: mapName, source: map });
+        shell.push(mapName);
+        const page = bundle['index.html'];
+        if (page) page.source = String(page.source).replace('</head>', `  <meta name="hl-files" content="./${mapName}" />\n  </head>`);
         shell.sort();
         const version = hash(JSON.stringify([shell, contents, cached]));
         const template = readFileSync(new URL('./pwa-sw.js', import.meta.url), 'utf8');

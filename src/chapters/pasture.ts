@@ -29,6 +29,7 @@ import { pictureShow } from '../scenes/pictureShow.ts';
 import { aroundPath, onGround, Terrain } from '../engine/terrain.ts';
 import { hallow, shared } from '../engine/shared.ts';
 import { lerpSky, skyState, treeLine } from '../engine/sky.ts';
+import { seatOffer } from '../engine/seatOffer.ts';
 import type { Chapter, ChapterContext, TapAction } from './types.ts';
 
 /**
@@ -198,6 +199,12 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
   // The picture show, in a clearing at the far side of the pasture, ringed by trees.
   const SHOW = new Vector3(-13, 0, -104);
   const show = await pictureShow(ctx, SHOW, 0.25);
+  // Up from the bench: back to the night's own music.
+  const getUp = () => {
+    ctx.walker.seated = false;
+    void ctx.audio.setScene('pasture', 'pasture', 3);
+  };
+  const benchOffer = seatOffer(ctx.ui, 'Watch the picture show', show.sit, getUp);
   scene.add(...show.objects);
   const ring = forest([
     { species: 'oak', at: [-26, -20, -12, -4, 4].map((x, i) => ({ x: SHOW.x + x + 4, z: SHOW.z - 7 - (i % 2) * 3, scale: 0.9 + (i % 3) * 0.15, yaw: i })) },
@@ -312,12 +319,9 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
         }
       }
       show.update(dt, time);
-      // Up from the bench: back to the night's own music.
       const stick = ctx.portal.input.stick('move');
-      if (w.seated && Math.hypot(stick.x, stick.y) > 0.3) {
-        w.seated = false;
-        void ctx.audio.setScene('pasture', 'pasture', 3);
-      }
+      if (w.seated && (w.auto || Math.hypot(stick.x, stick.y) > 0.3)) getUp();
+      benchOffer(Math.hypot(w.position.x - show.seat.x, w.position.z - show.seat.z) < 9, w.seated);
       if (!showHinted && Math.hypot(w.position.x - SHOW.x, w.position.z - SHOW.z) < 18) {
         showHinted = true;
         ctx.ui.say('A picture show in the clearing. Tap a bench to sit and watch.', 6);

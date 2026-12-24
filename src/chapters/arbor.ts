@@ -348,6 +348,8 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
   // --- Story state. ---
   let time = 0;
   let waveStarted = -1;
+  let saidWave = false;
+  let saidPlans = false;
   let emberStage = 0; // 0 waiting, 1 sputtering, 2 out and born, 3 leading
   let emberClock = 0;
   const happyUntil = new Map<number, { until: number; carve: number }>();
@@ -392,7 +394,10 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
         const front = (time - waveStarted) * 6.5 - 4;
         pumpkins.wave = front;
         ctx.glow.wave = front;
-        if (time - waveStarted > 0.4 && time - waveStarted < 0.5) ctx.ui.say('The sun is going down. The lanterns are waking up.', 6);
+        if (time - waveStarted > 0.4 && !saidWave) {
+          saidWave = true;
+          ctx.ui.say('The sun is going down. The lanterns are waking up.', 6);
+        }
       }
 
       // Sky and light: sunset to dusk as you walk.
@@ -445,7 +450,10 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
         // Hops out and comes to look at you, just above eye height, a little way ahead.
         const look = tmp.set(w.position.x, 0, w.position.z).add(new Vector3(0.4, 1.85, -2.2));
         if (emberClock > 0.6) e.target.copy(look);
-        if (emberClock > 1.4 && emberClock < 1.5) ctx.ui.say('One little flame has other plans.', 5);
+        if (emberClock > 1.4 && !saidPlans) {
+          saidPlans = true;
+          ctx.ui.say('One little flame has other plans.', 5);
+        }
         if (emberClock > 4.5) {
           emberStage = 3;
           e.agility = 2.0;

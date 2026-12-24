@@ -263,6 +263,8 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
   let found = 0;
   let hiding = -1; // index into hides while the Ember is inside
   let hideClock = 0;
+  /** You've come right up to where it's hiding (however fast you went by). */
+  let cameBy = false;
   let chimeClock = 0;
   let phase: 'lead' | 'flying' | 'hidden' | 'done' = 'lead';
   let time = 0;
@@ -353,6 +355,7 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
         if (e.position.distanceTo(sp.position) < 0.35) {
           phase = 'hidden';
           hideClock = 0;
+          cameBy = false;
           chimeClock = 1.5;
           if (found === 0) ctx.ui.say(lines[0] as string, 5);
         }
@@ -368,8 +371,8 @@ export async function build(ctx: ChapterContext): Promise<Chapter> {
           void ctx.audio.sfx('ember-chime-grove', { at: sp.position, volume: 0.45 });
         }
         // If you walk right past without finding it, it gets impatient and pops out.
-        const passed = Math.hypot(sp.position.x - w.position.x, sp.position.z - w.position.z) < 2.6 && hideClock > 6;
-        if (passed || hideClock > 40) reveal();
+        if (Math.hypot(sp.position.x - w.position.x, sp.position.z - w.position.z) < 2.6) cameBy = true;
+        if ((cameBy && hideClock > 6) || hideClock > 40) reveal();
       } else if (phase === 'done') {
         path.at(Math.min(path.length, w.s + 4.5), tmp);
         e.target.set(tmp.x, 1.6 + Math.sin(time * 0.8) * 0.2, tmp.y);

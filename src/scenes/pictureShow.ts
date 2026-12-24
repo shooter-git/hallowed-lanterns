@@ -191,7 +191,7 @@ void main() {
 }
 `;
 
-export async function pictureShow(ctx: ChapterContext, at: Vector3, yaw: number): Promise<SetPiece & { seat: Vector3 }> {
+export async function pictureShow(ctx: ChapterContext, at: Vector3, yaw: number): Promise<SetPiece & { seat: Vector3; sit: () => void }> {
   const objects: Object3D[] = [];
   const toWorld = (v: Vector3) => v.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw).add(at);
   const group = new Group();
@@ -291,9 +291,24 @@ export async function pictureShow(ctx: ChapterContext, at: Vector3, yaw: number)
 
   const screenCentre = toWorld(new Vector3(0, 2.5, 0.5));
   let time = 0;
+  const sitAt = (s: Vector3) => {
+    const w = ctx.walker;
+    w.position.set(s.x, heightAt(s.x, s.z), s.z);
+    w.yaw = Math.atan2(-(screenCentre.x - s.x), -(screenCentre.z - s.z));
+    w.pitch = 0.08;
+    w.seated = true;
+    w.auto = false;
+    ctx.ui.say('The picture show. Move to get up again.', 4);
+    // The film starts from its first scene as its music begins, so the music can score it.
+    const fresh = ctx.audio.currentMusic !== 'picture-show';
+    void ctx.audio.setScene('picture-show', 'projector', 3).then(() => {
+      if (fresh) time = 0;
+    });
+  };
   return {
     objects,
     seat: seats[4] as Vector3,
+    sit: () => sitAt(seats[4] as Vector3),
     glow: [
       ...globes.lights,
       ...blues.lights,
@@ -308,20 +323,7 @@ export async function pictureShow(ctx: ChapterContext, at: Vector3, yaw: number)
     pick(ray: Ray) {
       for (const s of seats) {
         if (ray.distanceSqToPoint(pointOnGround(s.clone().setY(0.45))) < 0.5) {
-          return () => {
-            const w = ctx.walker;
-            w.position.set(s.x, heightAt(s.x, s.z), s.z);
-            w.yaw = Math.atan2(-(screenCentre.x - s.x), -(screenCentre.z - s.z));
-            w.pitch = 0.08;
-            w.seated = true;
-            w.auto = false;
-            ctx.ui.say('The picture show. Move to get up again.', 4);
-            // The film starts from its first scene as its music begins, so the music can score it.
-            const fresh = ctx.audio.currentMusic !== 'picture-show';
-            void ctx.audio.setScene('picture-show', 'projector', 3).then(() => {
-              if (fresh) time = 0;
-            });
-          };
+          return () => sitAt(s);
         }
       }
       return null;

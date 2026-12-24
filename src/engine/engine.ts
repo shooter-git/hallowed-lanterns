@@ -11,7 +11,7 @@ import { GlowField } from './glowfield.ts';
 import { LightPool } from './lights.ts';
 import { People } from './people.ts';
 import { Post } from './post.ts';
-import { Walker } from './rig.ts';
+import { STROLL, Walker } from './rig.ts';
 import { shared } from './shared.ts';
 import { Sky } from './sky.ts';
 import { setCurrentTerrain } from './terrain.ts';
@@ -114,6 +114,18 @@ export class Engine {
     ui.setSound(sound, (v, done) => {
       applySound(v);
       if (done) void portal.save.personal.set('sound', v).catch(() => undefined);
+    });
+
+    // How fast "Walk with me" goes, kept the same way.
+    try {
+      const saved = await portal.save.personal.get<number>('pace');
+      if (typeof saved === 'number' && Number.isFinite(saved)) walker.autoSpeed = Math.max(STROLL.slowest, Math.min(STROLL.fastest, saved));
+    } catch {
+      // Nothing saved yet: a stroll.
+    }
+    ui.setPace(walker.autoSpeed, (v, done) => {
+      walker.autoSpeed = v;
+      if (done) void portal.save.personal.set('pace', v).catch(() => undefined);
     });
 
     this.ctx = {
@@ -358,6 +370,7 @@ export class Engine {
     // Deep's underwater muffling. The music you're leaving steps back to let it through.
     const info = CHAPTERS[index];
     if (info) void this.ctx.audio.sfx(passageFor(index), { volume: 0.7, send: 'music' });
+    if (info) this.ctx.ui.sketch(info.id);
     this.ctx.audio.musicLevel(0.35, 2.4);
     // A cue playing out (the finale, walking again from the end of the night) leaves as the passage comes in.
     this.ctx.audio.stopCues(2.4);
@@ -439,6 +452,7 @@ export class Engine {
           await this.stage.renderer.compileAsync(chapter.scene, this.stage.camera);
           old?.dispose();
           ui.clearOffers();
+          ui.sketchDone();
           tr.phase = 'in';
           tr.t = 0;
           void audio.setScene(chapter.music, chapter.ambience, 5);
